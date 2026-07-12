@@ -77,6 +77,110 @@
   background: var(--violet-soft);
 }
 
+/* ---------- Docked contract draft (Risks tab, 3rd pane) ---------- */
+.risks-pane.with-doc {
+  max-width: 1840px;
+  grid-template-columns: 300px minmax(0, 1.05fr) minmax(0, 0.95fr);
+}
+.doc-dock {
+  position: sticky;
+  top: 130px;
+  height: calc(100vh - 150px);
+  min-height: 420px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: fadeUp 0.3s ease;
+}
+.doc-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--paper-2);
+  flex: none;
+}
+.doc-dock-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  flex: 1;
+  min-width: 0;
+}
+.doc-dock-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-dock-ref {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--violet-d);
+  background: var(--violet-soft);
+  border-radius: 6px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  flex: none;
+}
+.doc-dock .doc-body {
+  padding: 18px 20px 40px;
+}
+.doc-dock .doc-text {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.show-doc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: all 0.14s;
+}
+.show-doc-btn:hover {
+  color: var(--violet-d);
+  border-color: var(--violet);
+  background: var(--violet-soft);
+}
+.detail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+@media (max-width: 1200px) {
+  .risks-pane.with-doc {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .risks-pane.with-doc .doc-dock {
+    grid-column: 1 / -1;
+    position: static;
+    height: 60vh;
+    min-height: 360px;
+  }
+}
+@media (max-width: 1080px) {
+  .risks-pane.with-doc {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Slide-in overlay shared ---------- */
 .doc-overlay,
 .chat-overlay {
@@ -200,6 +304,18 @@
   box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.26);
   border-radius: 3px;
   scroll-margin: 40vh;
+  animation: markpulse 1.5s ease 0.35s 2;
+}
+@keyframes markpulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.26);
+    background: rgba(124, 92, 255, 0.26);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(124, 92, 255, 0.45);
+    background: rgba(124, 92, 255, 0.42);
+  }
 }
 
 /* ---------- Chat panel ---------- */

@@ -176,7 +176,6 @@ export function Dashboard({ onExit }: { onExit: () => void }) {
             selected={selectedClause}
             setSelected={setSelectedClause}
             onNegotiate={goNegotiate}
-            onOpenDoc={openDocFor}
           />
         )}
         {tab === 'suggestions' && <SuggestionsTab />}

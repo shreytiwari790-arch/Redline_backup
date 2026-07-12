@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Ic, RISK, type RiskKey } from '../../components/Icons'
 import { Btn, RiskBadge, RiskMeter } from '../../components/Ui'
 import { useAnalysis } from '../../AnalysisContext'
+import { ContractDoc } from '../../components/DocumentViewer'
 
 type Filter = 'all' | RiskKey
 
@@ -9,17 +10,17 @@ export function RisksTab({
   selected,
   setSelected,
   onNegotiate,
-  onOpenDoc,
 }: {
   selected: string
   setSelected: (id: string) => void
   onNegotiate: (id: string) => void
-  onOpenDoc: (id: string) => void
 }) {
-  const { clauses } = useAnalysis()
+  const { clauses, contract } = useAnalysis()
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<'significance' | 'risk'>('significance')
   const [eli5, setEli5] = useState(false)
+  // The docked draft view opens with the tab and re-opens on any clause click.
+  const [docOpen, setDocOpen] = useState(true)
 
   const order: Record<RiskKey, number> = { high: 0, medium: 1, low: 2 }
   let list = clauses.filter((c) => filter === 'all' || c.risk === filter)
@@ -53,8 +54,14 @@ export function RisksTab({
 
   if (!clause) return null
 
+  const pickClause = (id: string) => {
+    setSelected(id)
+    setDocOpen(true)
+  }
+
   return (
-    <div className="pane risks-pane">
+    <div className={'pane risks-pane' + (docOpen ? ' with-doc' : '')}>
+      {/* LEFT: clause list (synopsis) */}
       <div className="risks-list-col">
         <div className="risks-toolbar">
           <div className="seg">
@@ -84,7 +91,7 @@ export function RisksTab({
             <button
               key={c.id}
               className={'clause-card' + (clause.id === c.id ? ' sel' : '')}
-              onClick={() => setSelected(c.id)}
+              onClick={() => pickClause(c.id)}
               style={clause.id === c.id ? { borderColor: RISK[c.risk].c } : {}}
             >
               <span className="cc-stripe" style={{ background: RISK[c.risk].c }} />
@@ -107,17 +114,29 @@ export function RisksTab({
         </div>
       </div>
 
+      {/* MIDDLE: analysis detail */}
       <div className="risks-detail-col" key={clause.id}>
         <div className="detail-head">
           <div className="detail-head-top">
             <div>
-              <button className="detail-ref detail-ref-btn" onClick={() => onOpenDoc(clause.id)} title="Open this clause in the contract">
+              <button
+                className="detail-ref detail-ref-btn"
+                onClick={() => setDocOpen(true)}
+                title="Show this clause in the contract"
+              >
                 Clause §{clause.n} · {clause.category}
                 <Ic.arrow s={13} />
               </button>
               <h2 className="detail-title">{clause.title}</h2>
             </div>
-            <RiskBadge level={clause.risk} />
+            <div className="detail-head-actions">
+              {!docOpen && (
+                <button className="show-doc-btn" onClick={() => setDocOpen(true)}>
+                  <Ic.file s={14} /> Contract
+                </button>
+              )}
+              <RiskBadge level={clause.risk} />
+            </div>
           </div>
 
           <div className="detail-scores">
@@ -146,12 +165,14 @@ export function RisksTab({
               <div className="db-label">
                 <Ic.file s={15} /> What the contract says
               </div>
-              <button className="doc-link-btn" onClick={() => onOpenDoc(clause.id)}>
-                <Ic.file s={13} /> View in contract
-              </button>
+              {!docOpen && (
+                <button className="doc-link-btn" onClick={() => setDocOpen(true)}>
+                  <Ic.file s={13} /> View in contract
+                </button>
+              )}
             </div>
             <blockquote className="excerpt">
-              <button className="excerpt-ref excerpt-ref-btn" onClick={() => onOpenDoc(clause.id)}>
+              <button className="excerpt-ref excerpt-ref-btn" onClick={() => setDocOpen(true)}>
                 §{clause.n}
               </button>
               {clause.excerpt}
@@ -208,6 +229,26 @@ export function RisksTab({
           )}
         </div>
       </div>
+
+      {/* RIGHT: docked contract draft, synced to the selected clause */}
+      {docOpen && (
+        <aside className="doc-dock" aria-label="Contract draft">
+          <header className="doc-dock-head">
+            <span className="doc-dock-file">
+              <Ic.file s={14} />
+              <span className="doc-dock-name">{contract.fileName}</span>
+            </span>
+            <span className="doc-dock-ref">§{clause.n}</span>
+            <button className="doc-close" onClick={() => setDocOpen(false)} aria-label="Hide contract" title="Hide contract">
+              ✕
+            </button>
+          </header>
+          <ContractDoc
+            fullText={contract.fullText}
+            target={{ ref: clause.n, title: clause.title, excerpt: clause.excerpt }}
+          />
+        </aside>
+      )}
     </div>
   )
 }

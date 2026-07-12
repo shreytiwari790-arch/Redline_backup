@@ -12,7 +12,7 @@ export interface ViewerTarget {
 
 /** Locate [start,end) of the passage to highlight — exact match, then a
  *  prefix match, then the section-number heading as a last resort. */
-function findRange(text: string, target: ViewerTarget | null): [number, number] | null {
+export function findRange(text: string, target: ViewerTarget | null): [number, number] | null {
   if (!target) return null
   const { excerpt, ref } = target
 
@@ -40,18 +40,19 @@ function findRange(text: string, target: ViewerTarget | null): [number, number] 
   return null
 }
 
-export function DocumentViewer({
-  open,
-  onClose,
-  fileName,
+/**
+ * The scrollable contract text with the target clause highlighted and
+ * auto-centered. Reused by both the slide-in overlay (DocumentViewer)
+ * and the docked draft pane in the Risks tab.
+ */
+export function ContractDoc({
   fullText,
   target,
+  active = true,
 }: {
-  open: boolean
-  onClose: () => void
-  fileName: string
   fullText: string
   target: ViewerTarget | null
+  active?: boolean
 }) {
   const markRef = useRef<HTMLSpanElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -59,10 +60,10 @@ export function DocumentViewer({
   const range = findRange(fullText, target)
 
   useEffect(() => {
-    if (!open) return
-    // Center the highlight by computing its offset directly (robust to the
-    // slide-in transform, which throws off scrollIntoView mid-animation).
-    // Re-run over several ticks so a late layout shift (web-font load, the
+    if (!active) return
+    // Center the highlight by computing its offset directly (robust to
+    // slide-in transforms, which throw off scrollIntoView mid-animation).
+    // Re-run over several ticks so a late layout shift (web-font load, a
     // panel transition finishing) still ends up centered. Instant, not
     // smooth, so it lands deterministically in every environment.
     const center = () => {
@@ -82,15 +83,7 @@ export function DocumentViewer({
     }
     const timers = [120, 360, 600].map((ms) => setTimeout(center, ms))
     return () => timers.forEach(clearTimeout)
-  }, [open, target])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    if (open) window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [active, target, fullText])
 
   let content
   if (range) {
@@ -109,6 +102,37 @@ export function DocumentViewer({
   }
 
   return (
+    <div className="doc-body" ref={bodyRef}>
+      <pre className="doc-text">{content}</pre>
+    </div>
+  )
+}
+
+/** Full-screen slide-in contract viewer (app bar + non-Risks tabs). */
+export function DocumentViewer({
+  open,
+  onClose,
+  fileName,
+  fullText,
+  target,
+}: {
+  open: boolean
+  onClose: () => void
+  fileName: string
+  fullText: string
+  target: ViewerTarget | null
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    if (open) window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  const located = findRange(fullText, target) !== null
+
+  return (
     <div className={'doc-overlay' + (open ? ' open' : '')} onClick={onClose} aria-hidden={!open}>
       <aside className="doc-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Contract document">
         <header className="doc-head">
@@ -124,12 +148,10 @@ export function DocumentViewer({
           <div className="doc-subhead">
             <span className="doc-subhead-ref">§{target.ref}</span>
             <span className="doc-subhead-title">{target.title}</span>
-            {!range && <span className="doc-subhead-note">clause not located in text</span>}
+            {!located && <span className="doc-subhead-note">clause not located in text</span>}
           </div>
         )}
-        <div className="doc-body" ref={bodyRef}>
-          <pre className="doc-text">{content}</pre>
-        </div>
+        <ContractDoc fullText={fullText} target={target} active={open} />
       </aside>
     </div>
   )
