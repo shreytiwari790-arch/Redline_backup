@@ -1,0 +1,22 @@
+/* ============================================================
+   Redline — uniform typography (Calibri, with Carlito fallback)
+   Loaded LAST so it overrides the design's original font vars.
+   Both --font and --serif now resolve to one family, so every
+   surface (UI, contract excerpts, headings) is visually uniform.
+   ============================================================ */
+:root {
+  --font: Calibri, 'Carlito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --serif: var(--font);
+}
+
+body {
+  font-family: var(--font);
+}
+
+/* Keep clause references legible; the design used a mono font there.
+   A single UI family reads as more uniform, so map mono refs to --font too. */
+.cc-ref,
+.eli5-item-ref,
+.l2-sc-ref {
+  font-family: var(--font);
+}

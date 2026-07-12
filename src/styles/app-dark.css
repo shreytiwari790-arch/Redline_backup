@@ -1,0 +1,78 @@
+/* ============================================================
+   Redline — App dark theme layer (loaded after styles.css)
+   Carries the landing-v2 dark premium paradigm into the app:
+   upload → processing → dashboard (all tabs).
+   ============================================================ */
+:root {
+  --ink: #F4F3EF;
+  --ink-2: #C9CCD6;
+  --ink-3: #9AA0AC;
+  --ink-4: #6B7280;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-2: rgba(255, 255, 255, 0.055);
+  --paper: #0A0B0F;
+  --paper-2: #181B24;
+  --white: #12141B;
+  --violet: #7C5CFF;
+  --violet-d: #8F73FF;
+  --violet-soft: rgba(124, 92, 255, 0.14);
+  --red: #FF5C5F;
+  --amber: #FFB224;
+  --green: #3DD68C;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+::selection { background: rgba(124, 92, 255, 0.4); }
+
+/* ---------- Buttons ---------- */
+.btn-primary { background: linear-gradient(180deg, #8B6DFF, #6B4BEF); box-shadow: 0 0 0 1px rgba(157,133,255,.35) inset, 0 8px 26px rgba(124,92,255,.32); }
+.btn-primary:hover { background: linear-gradient(180deg, #977CFF, #7C5CFF); filter: brightness(1.06); box-shadow: 0 0 0 1px rgba(157,133,255,.5) inset, 0 10px 32px rgba(124,92,255,.45); }
+.btn-dark { background: #F4F3EF; color: #0B0C10; }
+.btn-dark:hover { background: #FFFFFF; }
+.btn-ghost { background: var(--white); border-color: var(--line); }
+.btn-ghost:hover { background: var(--paper-2); border-color: rgba(255, 255, 255, 0.18); }
+.copy-btn:hover { border-color: rgba(255, 255, 255, 0.18); background: var(--paper-2); }
+
+/* ---------- Upload ---------- */
+.dropzone { border-color: rgba(255, 255, 255, 0.16); }
+.dropzone:hover { background: #14161F; }
+.sample-ic { background: rgba(255, 178, 36, 0.12); }
+.proc-step.done .proc-step-ic { background: rgba(61, 214, 140, 0.13); }
+
+/* ---------- Dashboard chrome ---------- */
+.avatar { color: #0A0B0F; }
+.export-btn:hover { border-color: rgba(255, 255, 255, 0.18); background: var(--paper-2); }
+.tab.active { color: var(--violet-d); border-bottom-color: var(--violet); }
+.tab.active .tab-badge { color: var(--violet-d); }
+
+/* ---------- Summary ---------- */
+.prio-n { color: #0A0B0F; }
+.prio-item:hover { background: var(--paper-2); }
+.cta-side { background: #181B24; border-color: rgba(255, 255, 255, 0.09); }
+
+/* ---------- Risks ---------- */
+.seg-btn.on { color: #0A0B0F; }
+.sort-pill.on { border-color: rgba(124, 92, 255, 0.4); }
+.clause-card:hover { border-color: rgba(255, 255, 255, 0.18); }
+.clause-list::-webkit-scrollbar-thumb { background: #2A2D38; }
+.eli5-toggle { background: rgba(255, 178, 36, 0.1); border-color: rgba(255, 178, 36, 0.3); }
+.eli5-toggle:hover { background: rgba(255, 178, 36, 0.18); }
+.eli5-toggle.on { background: var(--amber); border-color: var(--amber); color: #18130A; }
+.eli5-box { background: rgba(255, 178, 36, 0.07); border-color: rgba(255, 178, 36, 0.22); }
+
+/* ---------- Suggestions ---------- */
+.sugg-kind.must { background: rgba(255, 92, 95, 0.12); }
+.sugg-kind.good { background: rgba(61, 214, 140, 0.12); }
+.sugg-col-head.must .sugg-col-ic { background: rgba(255, 92, 95, 0.12); }
+.sugg-col-head.good .sugg-col-ic { background: rgba(61, 214, 140, 0.12); }
+.add-btn.on { background: rgba(61, 214, 140, 0.12); }
+
+/* ---------- ELI5 ---------- */
+.eli5-hero-ic { background: rgba(255, 178, 36, 0.1); }
+.eli5-big { background: linear-gradient(135deg, rgba(255, 178, 36, 0.08), rgba(255, 255, 255, 0.02)); border-color: rgba(255, 178, 36, 0.18); }
+
+/* ---------- Negotiation ---------- */
+.nego-chip.on { color: #0A0B0F; }
+.nego-script { border-color: rgba(124, 92, 255, 0.3); }
+.nego-meta-chip b { color: var(--ink-4); }
