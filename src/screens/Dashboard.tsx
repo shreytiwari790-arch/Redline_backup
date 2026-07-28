@@ -18,7 +18,17 @@ interface TabSpec {
   badge?: number
 }
 
-export function Dashboard({ onExit }: { onExit: () => void }) {
+export function Dashboard({
+  onExit,
+  onOpenLibrary,
+  configured = false,
+  justSaved = false,
+}: {
+  onExit: () => void
+  onOpenLibrary?: () => void
+  configured?: boolean
+  justSaved?: boolean
+}) {
   const { contract, clauses, suggestions, marketStandards } = useAnalysis()
   const [tab, setTab] = useState('risks')
   const [selectedClause, setSelectedClause] = useState(clauses[0]?.id ?? '')
@@ -68,12 +78,22 @@ export function Dashboard({ onExit }: { onExit: () => void }) {
           <span className="appbar-file-meta">{contract.pages} pages · analyzed just now</span>
         </div>
         <div className="appbar-actions">
+          {justSaved && (
+            <span className="saved-pill">
+              <Ic.check s={14} /> Saved
+            </span>
+          )}
           <button className="icon-btn" onClick={() => setViewerOpen(true)}>
             <Ic.file s={17} /> View contract
           </button>
           <button className="icon-btn" onClick={() => setChatOpen(true)}>
             <Ic.chat s={17} /> Ask a question
           </button>
+          {configured && (
+            <button className="icon-btn" onClick={onOpenLibrary}>
+              <Ic.shield s={17} /> My Contracts
+            </button>
+          )}
           <Btn size="sm" variant="ghost" icon={<Ic.upload s={16} />} onClick={onExit}>
             New contract
           </Btn>

@@ -23,7 +23,7 @@ export function Upload({
   onDone,
 }: {
   onBack: () => void
-  onDone: (analysis: Analysis) => void
+  onDone: (analysis: Analysis, source: 'upload' | 'sample') => void
 }) {
   const [stage, setStage] = useState<Stage>('idle')
   const [step, setStep] = useState(0)
@@ -49,7 +49,7 @@ export function Upload({
         // "Try a sample" path — short pause for the animation, then deliver sample data
         setFileName(SAMPLE_CONTRACT.fileName)
         await new Promise((r) => setTimeout(r, 2400))
-        onDone(SAMPLE_ANALYSIS)
+        onDone(SAMPLE_ANALYSIS, 'sample')
         return
       }
 
@@ -63,7 +63,7 @@ export function Upload({
         throw new Error(body.error || `Server returned ${res.status}`)
       }
       const payload: AnalysisApiResponse = await res.json()
-      onDone(fromApi(payload))
+      onDone(fromApi(payload), 'upload')
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Something went wrong'
       console.error('analyze failed', err)

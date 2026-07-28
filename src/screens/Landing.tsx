@@ -100,7 +100,17 @@ const L2_NEGO = [
   { stance: 'Minimum', quote: "Fine — but it can't include code I wrote before we met.", c: '#9AA0AC' },
 ]
 
-export function Landing({ onStart }: { onStart: () => void }) {
+export function Landing({
+  onStart,
+  onAccount,
+  authed = false,
+  configured = false,
+}: {
+  onStart: () => void
+  onAccount?: () => void
+  authed?: boolean
+  configured?: boolean
+}) {
   useReveal()
   const [scrolled, setScrolled] = useState(false)
   const [eli5, setEli5] = useState(false)
@@ -134,7 +144,11 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <a>Pricing</a>
           </nav>
           <div className="l2-nav-cta">
-            <a className="l2-link">Sign in</a>
+            {configured && (
+              <button className="l2-link nav-signin" onClick={onAccount}>
+                {authed ? 'My contracts' : 'Sign in'}
+              </button>
+            )}
             <button className="l2-btn l2-btn-sm" onClick={onStart}>
               Review a contract
             </button>

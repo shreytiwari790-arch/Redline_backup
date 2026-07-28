@@ -61,12 +61,12 @@ export function ContractDoc({
 
   useEffect(() => {
     if (!active) return
+    let cancelled = false
     // Center the highlight by computing its offset directly (robust to
     // slide-in transforms, which throw off scrollIntoView mid-animation).
-    // Re-run over several ticks so a late layout shift (web-font load, a
-    // panel transition finishing) still ends up centered. Instant, not
-    // smooth, so it lands deterministically in every environment.
+    // Instant, not smooth, so it lands deterministically everywhere.
     const center = () => {
+      if (cancelled) return
       const body = bodyRef.current
       const mark = markRef.current
       if (!body) return
@@ -81,8 +81,16 @@ export function ContractDoc({
         body.scrollTop = 0
       }
     }
+    // Re-run over several ticks, and again once web fonts finish loading —
+    // the Carlito swap reflows the text and moves the target, so a pass that
+    // ran against the fallback font would otherwise land off.
     const timers = [120, 360, 600].map((ms) => setTimeout(center, ms))
-    return () => timers.forEach(clearTimeout)
+    const fonts = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts
+    fonts?.ready?.then(center)
+    return () => {
+      cancelled = true
+      timers.forEach(clearTimeout)
+    }
   }, [active, target, fullText])
 
   let content
