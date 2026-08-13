@@ -10,6 +10,7 @@ import { SuggestionsTab } from './dashboard/SuggestionsTab'
 import { Eli5Tab } from './dashboard/Eli5Tab'
 import { NegotiateTab } from './dashboard/NegotiateTab'
 import { MarketTab } from './dashboard/MarketTab'
+import type { SaveState } from '../App'
 
 interface TabSpec {
   id: string
@@ -22,12 +23,16 @@ export function Dashboard({
   onExit,
   onOpenLibrary,
   configured = false,
-  justSaved = false,
+  saveState,
+  onSave,
+  onSignIn,
 }: {
   onExit: () => void
   onOpenLibrary?: () => void
   configured?: boolean
-  justSaved?: boolean
+  saveState: SaveState
+  onSave: () => void
+  onSignIn: () => void
 }) {
   const { contract, clauses, suggestions, marketStandards } = useAnalysis()
   const [tab, setTab] = useState('risks')
@@ -55,12 +60,146 @@ export function Dashboard({
     setTab('negotiate')
   }
 
-  /** Open the document viewer scrolled to a given clause. */
   const openDocFor = (clauseId: string) => {
     const c = clauses.find((x) => x.id === clauseId)
     if (!c) return
     setViewerTarget({ ref: c.n, title: c.title, excerpt: c.excerpt })
     setViewerOpen(true)
+  }
+
+  // -----------------------------------------------
+  // Save state badge / button in the header
+  // -----------------------------------------------
+  const renderSaveHeaderButton = () => {
+    if (!configured) return null
+    switch (saveState.status) {
+      case 'saving':
+        return (
+          <span className="saved-pill" style={{ background: 'rgba(93,169,255,.12)', color: '#5DA9FF' }}>
+            <span className="proc-spin" style={{ width: 12, height: 12 }} /> Saving…
+          </span>
+        )
+      case 'saved':
+        return (
+          <span className="saved-pill">
+            <Ic.check s={14} /> Saved to library
+          </span>
+        )
+      case 'error':
+        return (
+          <button
+            className="saved-pill"
+            title={saveState.message}
+            onClick={onSave}
+            style={{
+              background: 'rgba(255,92,95,.12)',
+              color: '#FF5C5F',
+              cursor: 'pointer',
+              border: 'none',
+            }}
+          >
+            <Ic.alert s={14} /> Save failed — retry
+          </button>
+        )
+      case 'unsaved-signed-out':
+        return (
+          <button
+            className="saved-pill"
+            onClick={onSignIn}
+            style={{
+              background: 'rgba(179,140,255,.15)',
+              color: '#B38CFF',
+              cursor: 'pointer',
+              border: 'none',
+            }}
+          >
+            <Ic.shield s={14} /> Sign in to save
+          </button>
+        )
+      case 'unsaved-sample':
+      default:
+        return null
+    }
+  }
+
+  // -----------------------------------------------
+  // Full-width banner explaining the save state (only when it's actionable)
+  // -----------------------------------------------
+  const renderSaveBanner = () => {
+    if (!configured) return null
+    if (saveState.status === 'unsaved-signed-out') {
+      return (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: '10px 20px',
+            background: 'rgba(179,140,255,.08)',
+            borderBottom: '1px solid rgba(179,140,255,.2)',
+            color: '#B38CFF',
+            fontSize: 13,
+          }}
+        >
+          <Ic.shield s={16} />
+          <span style={{ flex: 1 }}>
+            <b>Not saved yet.</b> Sign in to keep this analysis in your library — otherwise it's gone when you leave this page.
+          </span>
+          <button
+            onClick={onSignIn}
+            style={{
+              background: '#B38CFF',
+              color: '#0B0B15',
+              border: 'none',
+              padding: '6px 14px',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: 13,
+            }}
+          >
+            Sign in &amp; save
+          </button>
+        </div>
+      )
+    }
+    if (saveState.status === 'error') {
+      return (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: '10px 20px',
+            background: 'rgba(255,92,95,.08)',
+            borderBottom: '1px solid rgba(255,92,95,.2)',
+            color: '#FF5C5F',
+            fontSize: 13,
+          }}
+        >
+          <Ic.alert s={16} />
+          <span style={{ flex: 1 }}>
+            <b>Couldn't save to library:</b> {saveState.message}
+          </span>
+          <button
+            onClick={onSave}
+            style={{
+              background: '#FF5C5F',
+              color: '#fff',
+              border: 'none',
+              padding: '6px 14px',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: 13,
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )
+    }
+    return null
   }
 
   return (
@@ -78,11 +217,7 @@ export function Dashboard({
           <span className="appbar-file-meta">{contract.pages} pages · analyzed just now</span>
         </div>
         <div className="appbar-actions">
-          {justSaved && (
-            <span className="saved-pill">
-              <Ic.check s={14} /> Saved
-            </span>
-          )}
+          {renderSaveHeaderButton()}
           <button className="icon-btn" onClick={() => setViewerOpen(true)}>
             <Ic.file s={17} /> View contract
           </button>
@@ -100,6 +235,8 @@ export function Dashboard({
           <button className="avatar">JD</button>
         </div>
       </header>
+
+      {renderSaveBanner()}
 
       <div className="vband">
         <div className="vband-left">

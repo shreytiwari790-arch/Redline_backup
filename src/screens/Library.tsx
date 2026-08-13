@@ -33,15 +33,17 @@ export function Library({
   const [query, setQuery] = useState('')
   const [rows, setRows] = useState<StoredContractMeta[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const reqId = useRef(0)
 
   useEffect(() => {
     const id = ++reqId.current
     setLoading(true)
     const t = setTimeout(async () => {
-      const data = await listContracts(query)
+      const { rows, error } = await listContracts(query)
       if (id === reqId.current) {
-        setRows(data)
+        setRows(rows)
+        setError(error)
         setLoading(false)
       }
     }, query ? 250 : 0)
@@ -49,8 +51,9 @@ export function Library({
   }, [query])
 
   const refresh = async () => {
-    const data = await listContracts(query)
-    setRows(data)
+    const { rows, error } = await listContracts(query)
+    setRows(rows)
+    setError(error)
   }
 
   const onDelete = async (row: StoredContractMeta) => {
@@ -124,6 +127,50 @@ export function Library({
             <div className="proc-spin" style={{ margin: '0 auto 14px' }} />
             Loading your contracts…
           </div>
+        ) : error ? (
+          <div
+            style={{
+              padding: 20,
+              margin: '20px 0',
+              background: 'rgba(255,92,95,.08)',
+              border: '1px solid rgba(255,92,95,.3)',
+              borderRadius: 12,
+              color: '#FF5C5F',
+            }}
+          >
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+              <Ic.alert s={18} />
+              <b>Couldn't load contracts from Firestore</b>
+            </div>
+            <div style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, marginBottom: 12 }}>
+              {error}
+            </div>
+            <div style={{ color: 'rgba(255,255,255,.5)', fontSize: 12, lineHeight: 1.6 }}>
+              Common causes:
+              <br />
+              • Firestore isn't enabled — go to Firebase Console → Build → Firestore Database → Create database
+              <br />
+              • Firestore Rules are missing or wrong — the rules must allow reads where <code>resource.data.userId == request.auth.uid</code>
+              <br />
+              • A composite index is required — click the link in the browser console (F12) to auto-create it
+            </div>
+            <button
+              onClick={refresh}
+              style={{
+                marginTop: 12,
+                background: '#FF5C5F',
+                color: '#fff',
+                border: 'none',
+                padding: '6px 14px',
+                borderRadius: 6,
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: 13,
+              }}
+            >
+              Retry
+            </button>
+          </div>
         ) : rows.length === 0 ? (
           <div className="lib-empty">
             <div className="lib-empty-ic">
@@ -131,7 +178,7 @@ export function Library({
             </div>
             {query ? (
               <>
-                <p className="lib-empty-t">No contracts match “{query}”.</p>
+                <p className="lib-empty-t">No contracts match "{query}".</p>
                 <button className="btn btn-ghost btn-md" onClick={() => setQuery('')}>
                   Clear search
                 </button>

@@ -18,6 +18,28 @@ const STEPS: Step[] = [
   { t: 'Drafting negotiation language', ic: <Ic.scale s={16} /> },
 ]
 
+const MAX_FILE_MB = 15
+const REQUEST_TIMEOUT_MS = 120_000
+
+/** Extract PDF text in the BROWSER, where pdfjs works natively (browsers
+ *  have DOMMatrix; Netlify's Lambda Node runtime doesn't). Returns '' on
+ *  any failure — server-side vision fallback then handles the file. */
+async function extractPdfTextInBrowser(file: File): Promise<string> {
+  try {
+    // Dynamic import so unpdf (~2MB gzipped with pdfjs) is only downloaded
+    // when the user actually uploads a PDF, not on initial page load.
+    const { extractText, getDocumentProxy } = await import('unpdf')
+    const buf = new Uint8Array(await file.arrayBuffer())
+    const pdf = await getDocumentProxy(buf)
+    const { text } = await extractText(pdf, { mergePages: true })
+    const joined = Array.isArray(text) ? text.join('\n') : text
+    return (joined ?? '').trim()
+  } catch (err) {
+    console.warn('[Upload] client-side PDF text extraction failed:', err)
+    return ''
+  }
+}
+
 export function Upload({
   onBack,
   onDone,
@@ -30,14 +52,16 @@ export function Upload({
   const [fileName, setFileName] = useState(SAMPLE_CONTRACT.fileName)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
-  // Animate the step progress while the request is in flight, but don't auto-finish.
   useEffect(() => {
     if (stage !== 'processing') return
-    if (step >= STEPS.length - 1) return // hold on the last step until the fetch completes
+    if (step >= STEPS.length - 1) return
     const t = setTimeout(() => setStep((s) => s + 1), step === 0 ? 700 : 1400)
     return () => clearTimeout(t)
   }, [stage, step])
+
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const runAnalysis = async (file: File | null) => {
     setErrorMsg(null)
@@ -46,22 +70,80 @@ export function Upload({
 
     try {
       if (!file) {
-        // "Try a sample" path — short pause for the animation, then deliver sample data
         setFileName(SAMPLE_CONTRACT.fileName)
         await new Promise((r) => setTimeout(r, 2400))
         onDone(SAMPLE_ANALYSIS, 'sample')
         return
       }
 
+      const ext = file.name.split('.').pop()?.toLowerCase()
+      if (!ext || !['pdf', 'doc', 'docx', 'txt'].includes(ext)) {
+        throw new Error(`Unsupported file type ".${ext ?? '?'}". Use PDF, DOC, DOCX, or TXT.`)
+      }
+      const sizeMb = file.size / (1024 * 1024)
+      if (sizeMb > MAX_FILE_MB) {
+        throw new Error(
+          `File is ${sizeMb.toFixed(1)}MB — larger than the ${MAX_FILE_MB}MB limit. Try compressing the PDF or removing scanned pages.`,
+        )
+      }
+
       setFileName(file.name)
       const formData = new FormData()
       formData.append('file', file)
 
-      const res = await fetch('/api/analyze', { method: 'POST', body: formData })
+      // For PDFs: extract text in the browser BEFORE uploading. This is 3-5x
+      // faster than server-side vision mode and keeps the request tiny.
+      // Scanned PDFs will return no text; the server falls back to vision.
+      if (ext === 'pdf') {
+        console.log('[Upload] extracting PDF text in browser…')
+        const clientText = await extractPdfTextInBrowser(file)
+        if (clientText.length >= 100) {
+          console.log(`[Upload] client extracted ${clientText.length} chars — sending as text`)
+          formData.append('clientText', clientText)
+        } else {
+          console.log(
+            `[Upload] client extracted only ${clientText.length} chars — server will use vision fallback (probably a scanned PDF)`,
+          )
+        }
+      }
+
+      const controller = new AbortController()
+      abortRef.current = controller
+      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+      let res: Response
+      try {
+        res = await fetch('/api/analyze', {
+          method: 'POST',
+          body: formData,
+          signal: controller.signal,
+        })
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw new Error(
+            'The analysis is taking longer than 2 minutes. The document may be too large or the AI service is slow — try again or use a shorter contract.',
+          )
+        }
+        throw err
+      } finally {
+        clearTimeout(timeoutId)
+        abortRef.current = null
+      }
+
       if (!res.ok) {
         const body = await res.json().catch(() => ({ error: res.statusText }))
-        throw new Error(body.error || `Server returned ${res.status}`)
+        console.error('[Redline] /api/analyze failed:', {
+          status: res.status,
+          statusText: res.statusText,
+          body,
+        })
+        const parts = [body.error || `Server returned ${res.status}`]
+        if (body.extractedChars !== undefined) parts.push(`Extracted ${body.extractedChars} chars.`)
+        if (body.method) parts.push(`(via ${body.method})`)
+        throw new Error(parts.join(' '))
       }
+      setStep(STEPS.length - 1)
+
       const payload: AnalysisApiResponse = await res.json()
       onDone(fromApi(payload), 'upload')
     } catch (err) {
@@ -131,7 +213,7 @@ export function Upload({
               <div className="dz-title">
                 Drag &amp; drop, or <span className="dz-link">browse files</span>
               </div>
-              <div className="dz-sub">PDF, DOC, DOCX or TXT · up to 30 pages</div>
+              <div className="dz-sub">PDF, DOC, DOCX or TXT · up to {MAX_FILE_MB}MB</div>
               <div className="dz-formats">
                 <span>
                   <Ic.file s={14} /> PDF
@@ -213,6 +295,21 @@ export function Upload({
             <div className="proc-bar">
               <div className="proc-bar-fill" style={{ width: ((step + 1) / STEPS.length) * 100 + '%' }} />
             </div>
+            <button
+              onClick={() => abortRef.current?.abort()}
+              style={{
+                background: 'none',
+                border: '1px solid rgba(255,255,255,.15)',
+                color: 'rgba(255,255,255,.6)',
+                padding: '8px 16px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 13,
+                marginTop: 20,
+              }}
+            >
+              Cancel
+            </button>
           </div>
         )}
       </div>

@@ -18,5 +18,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["netlify/functions/**/*.ts"]
+  "include": ["netlify/functions/**/*.ts", "netlify/*.d.ts"]
 }

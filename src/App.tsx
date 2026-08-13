@@ -10,12 +10,19 @@ import { AnalysisProvider, SAMPLE_ANALYSIS, type Analysis } from './AnalysisCont
 
 type Screen = 'landing' | 'upload' | 'dashboard' | 'library'
 
+/** Explicit state of the current dashboard's Firestore save. */
+export type SaveState =
+  | { status: 'unsaved-signed-out' }
+  | { status: 'unsaved-sample' }
+  | { status: 'saving' }
+  | { status: 'saved'; id: string }
+  | { status: 'error'; message: string }
+
 function AppInner() {
   const { user, configured } = useAuth()
   const [screen, setScreen] = useState<Screen>(() => {
     try {
       const s = localStorage.getItem('redline.screen') as Screen | null
-      // Never restore straight into the library (it needs an auth check).
       return s && s !== 'library' ? s : 'landing'
     } catch {
       return 'landing'
@@ -23,7 +30,7 @@ function AppInner() {
   })
   const [analysis, setAnalysis] = useState<Analysis>(SAMPLE_ANALYSIS)
   const [authOpen, setAuthOpen] = useState(false)
-  const [justSaved, setJustSaved] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>({ status: 'unsaved-sample' })
 
   useEffect(() => {
     try {
@@ -37,33 +44,96 @@ function AppInner() {
     window.scrollTo(0, 0)
   }, [screen])
 
-  // Account button (nav): go to library if signed in, else prompt sign-in.
+  // When the user signs in AFTER an upload, auto-save the analysis they were
+  // just looking at (if we haven't already).
+  useEffect(() => {
+    if (user && configured && saveState.status === 'unsaved-signed-out') {
+      console.log('[Redline] user signed in with an unsaved analysis — auto-saving now')
+      void runSave()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, configured])
+
   const openAccount = () => {
     if (user) setScreen('library')
     else setAuthOpen(true)
   }
 
+  const runSave = async () => {
+    if (!user || !configured) {
+      setSaveState({ status: 'unsaved-signed-out' })
+      return
+    }
+    setSaveState({ status: 'saving' })
+    console.log('[Redline] saving contract to Firestore…')
+    try {
+      const id = await saveContract(user.uid, analysis)
+      if (id) {
+        console.log('[Redline] saved as document', id)
+        setSaveState({ status: 'saved', id })
+      } else {
+        console.error('[Redline] saveContract returned null — check Firestore rules')
+        setSaveState({
+          status: 'error',
+          message: 'Save failed. Check Firestore rules in the Firebase console (userId must match auth.uid).',
+        })
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.error('[Redline] save error:', err)
+      setSaveState({ status: 'error', message: msg })
+    }
+  }
+
   const onAnalysisDone = (result: Analysis, source: 'upload' | 'sample') => {
     setAnalysis(result)
     setScreen('dashboard')
-    // Auto-save real uploads for signed-in users.
-    if (source === 'upload' && user && configured) {
-      saveContract(user.id, result).then((id) => {
+    if (source === 'sample') {
+      setSaveState({ status: 'unsaved-sample' })
+      return
+    }
+    if (!configured) {
+      setSaveState({ status: 'unsaved-sample' })
+      return
+    }
+    if (!user) {
+      setSaveState({ status: 'unsaved-signed-out' })
+      return
+    }
+    // Signed in + configured — save immediately. Use fresh state below so the
+    // effect above doesn't also fire.
+    setSaveState({ status: 'saving' })
+    console.log('[Redline] auto-saving after analysis…')
+    saveContract(user.uid, result)
+      .then((id) => {
         if (id) {
-          setJustSaved(true)
-          setTimeout(() => setJustSaved(false), 3200)
+          console.log('[Redline] auto-saved as document', id)
+          setSaveState({ status: 'saved', id })
+        } else {
+          console.error('[Redline] auto-save returned null')
+          setSaveState({
+            status: 'error',
+            message: 'Save failed. Check Firestore rules in the Firebase console.',
+          })
         }
       })
-    }
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err)
+        console.error('[Redline] auto-save error:', err)
+        setSaveState({ status: 'error', message: msg })
+      })
   }
 
   const openContract = async (id: string) => {
     const a = await getContractAnalysis(id)
     if (a) {
       setAnalysis(a)
+      setSaveState({ status: 'saved', id })
       setScreen('dashboard')
     }
   }
+
+  const promptSignIn = () => setAuthOpen(true)
 
   return (
     <AnalysisProvider value={analysis}>
@@ -76,14 +146,15 @@ function AppInner() {
           onExit={() => setScreen('upload')}
           onOpenLibrary={openAccount}
           configured={configured}
-          justSaved={justSaved}
+          saveState={saveState}
+          onSave={runSave}
+          onSignIn={promptSignIn}
         />
       )}
       {screen === 'library' &&
         (user ? (
           <Library onOpen={openContract} onNewContract={() => setScreen('upload')} />
         ) : (
-          // Guard: never render the library signed-out.
           <Landing onStart={() => setScreen('upload')} onAccount={openAccount} authed={false} configured={configured} />
         ))}
 
